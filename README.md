@@ -35,6 +35,7 @@ export default defineConfig({
     "build": "docs-partitions build",
     "build:changed": "docs-partitions build --changed",
     "build:sites": "docs-partitions build",
+    "dev:site": "docs-partitions dev",
     "preview": "docs-partitions preview"
   }
 }
@@ -67,6 +68,18 @@ module.exports = {
 ```
 
 配置文件按 `.ts`、`.js` 的顺序查找；两者并存时优先使用 `.ts`，加载失败会直接报错，不回退到旧配置。工具按需使用自带的 `ts-node` 和 TypeScript 转译 TS 配置及其导入的 TS 模块，支持 `export default` 和 `module.exports`。消费项目无需额外安装加载器；不读取项目 `tsconfig.json`，不执行类型检查，也不解析其中的路径别名。包同时导出 `loadOptions(root)`，供自定义脚本复用相同的配置加载逻辑。
+
+## 分区开发
+
+```sh
+yarn dev:site css
+yarn dev:site api css --port=8081
+yarn dev:site home api --open
+```
+
+多个分区共用一个 VuePress 开发服务。命令按所选分区筛选原 `docs/` 的页面，并打印各分区入口。可直接编辑、新增或删除源码文件，VuePress 会更新页面和路由。`home` 包含根页面及未独立划分的目录。没有首页时，站点根路径列出可访问的分区。未选分区的页面显示 404 及可用入口。
+
+开发服务使用 `.build/dev-*` 临时目录和原项目的公共资源。如果项目需要同步公共文档，先运行项目的同步命令。端口由 VuePress 分配，默认从 8080 开始。支持 `--host`、`--open` 和 `--no-cache`。
 
 ## 构建与发布约定
 

@@ -12,8 +12,9 @@ interface CssExtractPlugin extends Plugin {
   options: { filename: string; chunkFilename: string }
 }
 
-function filterSidebar(sidebar: Sidebar | undefined, site: string, settings: Pick<NormalizedOptions, 'base' | 'getSite'>, sidebarPages: SidebarPage[] = []): Sidebar | undefined {
+function filterSidebar(sidebar: Sidebar | undefined, site: string | readonly string[], settings: Pick<NormalizedOptions, 'base' | 'getSite'>, sidebarPages: SidebarPage[] = []): Sidebar | undefined {
   const { base, getSite } = settings
+  const included = new Set(typeof site === 'string' ? [site] : site)
   const targetPath = (raw: string | undefined, directory: string): string | null => {
     if (!raw || /^(?:[a-z][a-z\d+.-]*:|\/\/|[?#])/i.test(raw)) return null
     const suffixIndex = raw.search(/[?#]/)
@@ -21,7 +22,7 @@ function filterSidebar(sidebar: Sidebar | undefined, site: string, settings: Pic
     const suffix = suffixIndex < 0 ? '' : raw.slice(suffixIndex)
     const relative = pathname.startsWith(base) ? pathname.slice(base.length) : pathname.startsWith('/') ? pathname.slice(1) : path.posix.join(directory, pathname)
     const target = path.posix.normalize('/' + relative).slice(1)
-    if (getSite(target) === site) return null
+    if (included.has(getSite(target))) return null
     if (suffix.startsWith('?')) throw new Error(`Cross-partition sidebar links cannot contain query parameters in VuePress 1: ${raw}`)
     return target + suffix
   }
@@ -56,6 +57,14 @@ function filterSidebar(sidebar: Sidebar | undefined, site: string, settings: Pic
   return Object.fromEntries(Object.entries(sidebar).map(([key, items]) => [key, Array.isArray(items) ? items.map(item => filter(item, key.replace(/^\//, ''))) : items]))
 }
 
+function adaptSidebars(theme: ThemeConfig = {}, sites: string | readonly string[], options: NormalizedOptions, pages: SidebarPage[]): ThemeConfig {
+  return {
+    ...theme,
+    sidebar: filterSidebar(theme.sidebar, sites, options, pages),
+    ...(theme.locales ? { locales: Object.fromEntries(Object.entries(theme.locales).map(([locale, config]) => [locale, adaptSidebars(config, sites, options, pages)])) } : {}),
+  }
+}
+
 const configure = Object.assign((base: SiteConfig, input: BuildSettings) => {
   const options = normalizeOptions(input, input.root)
   const { site, pages, output, buildId } = input
@@ -63,12 +72,7 @@ const configure = Object.assign((base: SiteConfig, input: BuildSettings) => {
   if (base.base && base.base !== options.base) throw new Error(`VuePress base ${base.base} does not match partition base ${options.base}`)
   const prefix = `_sites/${site}/${buildId}/`
   const sidebarPages: SidebarPage[] = []
-  const adaptTheme = (theme: ThemeConfig = {}): ThemeConfig => ({
-    ...theme,
-    sidebar: filterSidebar(theme.sidebar, site, options, sidebarPages),
-    ...(theme.locales ? { locales: Object.fromEntries(Object.entries(theme.locales).map(([locale, config]) => [locale, adaptTheme(config)])) } : {}),
-  })
-  const themeConfig = adaptTheme(base.themeConfig)
+  const themeConfig = adaptSidebars(base.themeConfig, site, options, sidebarPages)
   const homeOnly = options.homeOnlyPlugins || []
   const entries = Array.isArray(base.plugins) ? base.plugins : Object.entries(base.plugins || {})
   const plugins = entries.filter(entry => {
@@ -119,6 +123,6 @@ const configure = Object.assign((base: SiteConfig, input: BuildSettings) => {
       visit(config.module && config.module.rules)
     },
   }
-}, { filterSidebar })
+}, { filterSidebar, adaptSidebars })
 
 export = configure

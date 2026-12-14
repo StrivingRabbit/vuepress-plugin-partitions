@@ -43,7 +43,7 @@ test('CLI help works without project configuration and invalid commands fail', t
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'partition-help-'))
   t.after(() => fs.removeSync(root))
   const cli = path.join(__dirname, '../lib/cli.js')
-  for (const args of [[], ['help'], ['--help'], ['-h'], ['help', 'build'], ['help', 'preview'], ['build', '--help'], ['preview', '-h']]) {
+  for (const args of [[], ['help'], ['--help'], ['-h'], ['help', 'build'], ['help', 'dev'], ['help', 'preview'], ['build', '--help'], ['dev', '--help'], ['preview', '-h']]) {
     const result = spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: 'utf8', timeout: 5000 })
     assert.equal(result.status, 0, result.stderr || String(result.error))
     assert.match(result.stdout, /Usage: docs-partitions/)
